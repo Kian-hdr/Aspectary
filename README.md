@@ -50,6 +50,8 @@ Press **Control + Option + Command + 0** to temporarily restore normal interacti
 brew install --cask kian-hdr/apps/aspectary
 ```
 
+If Homebrew asks you to trust the cask, run `brew trust --cask kian-hdr/apps/aspectary`, then retry. See [Homebrew’s tap trust guide](https://docs.brew.sh/Tap-Trust).
+
 For a manual install, download the DMG, open it, and drag **Aspectary** into **Applications**.
 
 ## Compatibility and privacy
