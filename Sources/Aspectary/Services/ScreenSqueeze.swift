@@ -64,14 +64,6 @@ final class ScreenSqueeze {
     private var pointerArea = CGRect.zero
     private(set) var mouseNavigationActive = false
     private(set) var mousePermissionRequired = false
-    private(set) var canWatchWithoutMapping = false
-    private var pendingWatchAction: (@MainActor () -> Void)?
-
-    func watchWithoutMapping() {
-        guard canWatchWithoutMapping else { return }
-        let action = pendingWatchAction
-        start(preview: false, watchOnly: true, onApplied: action)
-    }
     private var hasRequestedMousePermission = false
     private(set) var statusCardVisible = false
     private struct SavedPointerAlignment: Codable {
@@ -258,7 +250,6 @@ final class ScreenSqueeze {
     func usePreset(_ preset: ScreenSqueezePreset) {
         guard Self.isValidPreset(preset), !isPreparing else { return }
         let wasOn = isOn
-        let watchOnly = wasOn && !mouseNavigationActive
         setCalibrationTarget(preset.calibration, onMacBook: preset.onMacBook)
         width = preset.width
         vertical = preset.height
@@ -266,7 +257,7 @@ final class ScreenSqueeze {
         crop = preset.crop
         selectPresetID(preset.id)
         message = nil
-        if wasOn { start(preview: false, watchOnly: watchOnly) }
+        if wasOn { start(preview: false) }
     }
 
     private static func isValidPreset(_ preset: ScreenSqueezePreset) -> Bool {
@@ -286,19 +277,17 @@ final class ScreenSqueeze {
         UserDefaults.standard.set(id, forKey: Self.presetSelectionKey)
     }
 
-    func start(preview: Bool, watchOnly: Bool = false, onApplied: (@MainActor () -> Void)? = nil) {
+    func start(preview: Bool, onApplied: (@MainActor () -> Void)? = nil) {
         stop()
         message = nil
         mousePermissionRequired = false
-        canWatchWithoutMapping = false
-        pendingWatchAction = nil
         let requestedWidth = width
         let savedCalibration = syncedCalibration
         let calibratedScreen = savedCalibration.flatMap { calibration in
             NSScreen.screens.first { ProjectorSession.descriptor(for: $0)?.key == calibration.displayKey }
         }
         let target = preferMacBook ? Self.builtInScreen() : calibratedScreen ?? Self.builtInScreen()
-        guard let screen = target else {
+        guard let screen = target, let displayID = screen.aspectaryID else {
             message = savedCalibration.map { "\($0.displayName) is unavailable in its calibrated mode." }
                 ?? "The built-in display is unavailable."
             return
@@ -333,38 +322,36 @@ final class ScreenSqueeze {
             return
         }
 
-        if !watchOnly, let displayID = screen.aspectaryID {
-            let quartzFrame = CGDisplayBounds(displayID)
-            let baseline = ScreenPointerMapping(screen: quartzFrame,
-                                                       horizontal: requestedWidth / 100 * scale,
-                                                       vertical: requestedVertical / 100 * scale,
-                                                       centered: applyCentered)
-            self.pointerBaseline = baseline
-            self.pointerDisplayKey = ProjectorSession.descriptor(for: screen)?.key
-            let saved = UserDefaults.standard.data(forKey: "mac-screen-squeeze-pointer-alignment")
-                .flatMap { try? JSONDecoder().decode(SavedPointerAlignment.self, from: $0) }
-            self.pointerMapping = saved?.displayKey == self.pointerDisplayKey && saved?.baseline == baseline
-                ? saved?.aligned : baseline
-            let left = layout.leftMatte.width
-            let right = layout.rightMatte.width
-            let top = max(layout.topMatte.height, screen.frame.maxY - screen.visibleFrame.maxY)
-            let bottom = layout.bottomMatte.height
-            self.pointerArea = CGRect(x: quartzFrame.minX + left, y: quartzFrame.minY + top,
-                                      width: quartzFrame.width - left - right,
-                                      height: quartzFrame.height - top - bottom)
-            self.refreshMouseNavigation()
+        let quartzFrame = CGDisplayBounds(displayID)
+        let baseline = ScreenPointerMapping(screen: quartzFrame,
+                                           horizontal: requestedWidth / 100 * scale,
+                                           vertical: requestedVertical / 100 * scale,
+                                           centered: applyCentered)
+        pointerBaseline = baseline
+        pointerDisplayKey = ProjectorSession.descriptor(for: screen)?.key
+        pointerMapping = baseline
+        if let data = UserDefaults.standard.data(forKey: "mac-screen-squeeze-pointer-alignment"),
+           let saved = try? JSONDecoder().decode(SavedPointerAlignment.self, from: data),
+           saved.displayKey == pointerDisplayKey {
+            pointerMapping = baseline.applyingAlignment(measured: saved.aligned, reference: saved.baseline)
         }
-        guard watchOnly || mouseNavigationActive else {
+        let left = layout.leftMatte.width
+        let right = layout.rightMatte.width
+        let top = max(layout.topMatte.height, screen.frame.maxY - screen.visibleFrame.maxY)
+        let bottom = layout.bottomMatte.height
+        pointerArea = CGRect(x: quartzFrame.minX + left, y: quartzFrame.minY + top,
+                             width: quartzFrame.width - left - right,
+                             height: quartzFrame.height - top - bottom)
+        refreshMouseNavigation()
+        guard mouseNavigationActive else {
             stop()
-            canWatchWithoutMapping = true
-            pendingWatchAction = onApplied
             mousePermissionRequired = !AXIsProcessTrusted()
             if mousePermissionRequired {
                 if !hasRequestedMousePermission {
                     hasRequestedMousePermission = true
                     _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
                 }
-                message = "macOS has not authorized this installed build. Add Aspectary in Accessibility, then try again."
+                message = "Allow Aspectary in Accessibility to turn on screen correction with synchronized mouse mapping."
             } else {
                 message = "macOS did not start the mouse event tap. Correction is off."
             }
@@ -415,7 +402,6 @@ final class ScreenSqueeze {
             self.appliedVertical = requestedVertical
             self.appliedZoom = requestedZoom
             self.appliedWidth = requestedWidth
-            if watchOnly { self.message = "Watch only. Pause correction before using the mouse." }
             self.updateMouseSuspension()
             onApplied?()
 

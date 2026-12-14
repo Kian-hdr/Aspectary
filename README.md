@@ -3,20 +3,23 @@
 <p align="center">Correct a stretched projector picture from your MacBook.</p>
 
 <p align="center">
-  <img src="docs/assets/Aspectary.png" width="96" height="96" alt="Aspectary app icon">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/Aspectary_Dark.png">
+    <img src="docs/assets/Aspectary.png" width="96" height="96" alt="Aspectary app icon">
+  </picture>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Kian-hdr/Aspectary/releases/download/v0.2.36/Aspectary-0.2.36-arm64.dmg"><img src="docs/assets/downloads/Download_macOS_Single.svg" width="240" height="48" alt="Download for macOS"></a>
+  <a href="https://github.com/Kian-hdr/Aspectary/releases/download/v0.2.37/Aspectary-0.2.37-arm64.dmg"><img src="docs/assets/downloads/Download_macOS_Single.svg" width="240" height="48" alt="Download for macOS"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Kian-hdr/Aspectary/releases/download/v0.2.36/Aspectary-0.2.36-arm64.dmg">DMG · Apple silicon · macOS 15 or later · 0.2.36</a>
+  <a href="https://github.com/Kian-hdr/Aspectary/releases/download/v0.2.37/Aspectary-0.2.37-arm64.dmg">DMG · Apple silicon · macOS 15 or later · 0.2.37</a>
 </p>
 
 <p align="center">
   <a href="#install-with-homebrew">Homebrew</a> ·
-  <a href="https://github.com/Kian-hdr/Aspectary/releases/tag/v0.2.36">Release notes</a>
+  <a href="https://github.com/Kian-hdr/Aspectary/releases/tag/v0.2.37">Release notes</a>
 </p>
 
 If a projector makes circles look oval or faces look too wide, Aspectary lets you adjust horizontal and vertical scale independently from your Mac. Use the menu bar for a quick correction, or photograph a calibration pattern to estimate the distortion. Aspectary works offline and saves named presets for the screens you use.

@@ -55,6 +55,7 @@ final class ProjectorSession {
     private var manualPreviewIsTesting = false
     private var resultIsTest = false
     var rotatePatterns = true
+    var patternRotationSuspended = false
     var resultRaster = Raster.hd
     var importedReport: MeasurementReport?
     var portableResult: MeasurementReport? {
@@ -68,6 +69,7 @@ final class ProjectorSession {
 
     private var activeSession: CalibrationSession?
     private var patternWindow: PatternWindow?
+    @ObservationIgnored private var patternRotation: Task<Void, Never>?
     private var previewDisplayKey: String?
     private var lastPreviewLogTime = -Double.infinity
     private var photoGeneration = 0
@@ -274,6 +276,7 @@ final class ProjectorSession {
                 let chart = CalibrationPattern.displayChart(tvTest ? display.raster : setup.0,
                                                             variant: patternVariant, test: tvTest, targetRaster: measurementRaster)
                 present(chart: chart, on: screen)
+                startPatternRotationIfNeeded()
                 testAspectLabel = tvTest ? label : nil
                 let modeLabel = tvTest ? "Test \(label)" : "Calibration"
                 displayLog.notice("\(modeLabel, privacy: .public) pattern displayed. Pattern raster: \(measurementRaster.width, privacy: .public) × \(measurementRaster.height, privacy: .public).")
@@ -301,6 +304,22 @@ final class ProjectorSession {
         message = ""
         present(chart: CalibrationPattern.displayChart(session.tvTest ? session.displayRaster : session.raster, variant: patternVariant,
                                                        test: session.tvTest, targetRaster: session.raster), on: screen)
+        startPatternRotationIfNeeded()
+    }
+
+    private func startPatternRotationIfNeeded() {
+        guard patternRotation == nil else { return }
+        patternRotation = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(3)) }
+                catch { return }
+                guard let self, self.patternVisible else { return }
+                if self.rotatePatterns, !self.patternRotationSuspended, !self.busy,
+                   self.photo == nil, self.result == nil, self.manualPreviewLabel == nil {
+                    self.changePattern()
+                }
+            }
+        }
     }
 
     func exportPattern() {
@@ -854,6 +873,8 @@ final class ProjectorSession {
     }
 
     private func closePattern() {
+        patternRotation?.cancel()
+        patternRotation = nil
         patternWindow?.orderOut(nil)
         patternWindow = nil
         patternVisible = false

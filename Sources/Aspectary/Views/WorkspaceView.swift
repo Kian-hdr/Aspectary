@@ -95,11 +95,8 @@ struct WorkspaceView: View {
             session.displayDidChange()
             if !testingMode { session.applySavedDefaultIfConnected() }
         }
-        .onReceive(Timer.publish(every: 3, on: .main, in: .common).autoconnect()) { _ in
-            if session.rotatePatterns, session.patternVisible, session.photo == nil, session.manualPreviewLabel == nil,
-               !session.busy, !importing, accessory == nil {
-                session.changePattern()
-            }
+        .onChange(of: importing || accessory != nil, initial: true) { _, suspended in
+            session.patternRotationSuspended = suspended
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             session.refresh()

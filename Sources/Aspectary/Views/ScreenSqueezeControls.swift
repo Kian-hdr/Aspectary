@@ -19,7 +19,7 @@ struct ScreenSqueezeControls: View {
     private var status: String {
         if squeeze.isPreparing { return "Applying…" }
         if squeeze.isInteractionPaused { return "Paused" }
-        if squeeze.isOn { return squeeze.mouseNavigationActive ? "Active" : "Watch only" }
+        if squeeze.isOn { return "Active" }
         return "Off"
     }
 
@@ -75,17 +75,6 @@ struct ScreenSqueezeControls: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            if squeeze.canWatchWithoutMapping {
-                Button {
-                    squeeze.watchWithoutMapping()
-                    if squeeze.isOn { dismissPanel?() }
-                } label: {
-                    Label("Watch Without Mouse Mapping", systemImage: "play.rectangle")
-                        .frame(maxWidth: .infinity, minHeight: 22)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
             }
             if squeeze.mousePermissionRequired {
                 Button("Open Accessibility Settings", systemImage: "accessibility") {

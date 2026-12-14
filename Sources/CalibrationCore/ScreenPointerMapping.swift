@@ -32,6 +32,30 @@ public struct ScreenPointerMapping: Codable, Equatable {
         self.picture = picture
     }
 
+    public func applyingAlignment(measured: Self, reference: Self) -> Self {
+        guard source == reference.source, source == measured.source else { return self }
+        if self == reference { return measured }
+
+        func adjustedAxis(center: CGFloat, length: CGFloat, sourceLength: CGFloat,
+                          referenceCenter: CGFloat, referenceLength: CGFloat,
+                          measuredCenter: CGFloat, measuredLength: CGFloat) -> (CGFloat, CGFloat) {
+            let samePass = (length < sourceLength && referenceLength < sourceLength)
+                || (length > sourceLength && referenceLength > sourceLength)
+                || (length == sourceLength && referenceLength == sourceLength)
+            guard samePass, referenceLength > 0 else { return (center - length / 2, length) }
+            let adjustedLength = length * (measuredLength / referenceLength)
+            return (center + measuredCenter - referenceCenter - adjustedLength / 2, adjustedLength)
+        }
+
+        let x = adjustedAxis(center: picture.midX, length: picture.width, sourceLength: source.width,
+                             referenceCenter: reference.picture.midX, referenceLength: reference.picture.width,
+                             measuredCenter: measured.picture.midX, measuredLength: measured.picture.width)
+        let y = adjustedAxis(center: picture.midY, length: picture.height, sourceLength: source.height,
+                             referenceCenter: reference.picture.midY, referenceLength: reference.picture.height,
+                             measuredCenter: measured.picture.midY, measuredLength: measured.picture.height)
+        return Self(source: source, picture: CGRect(x: x.0, y: y.0, width: x.1, height: y.1))
+    }
+
     public func correctedPoint(_ point: CGPoint) -> CGPoint {
         CGPoint(x: picture.minX + (point.x - source.minX) * picture.width / source.width,
                 y: picture.minY + (point.y - source.minY) * picture.height / source.height)
